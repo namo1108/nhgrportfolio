@@ -231,24 +231,24 @@ button:active{transform:scale(.97)}
         <span id="ym-label" class="text-xs font-black text-slate-300 min-w-[76px] text-center"></span>
         <button onclick="navMonth(1)" class="mnav-btn w-7 h-7 rounded-lg gc text-slate-400 hover:text-white text-xs font-black">›</button>
       </div>
-      <div class="flex gap-3 overflow-x-auto noscroll w-full md:w-auto">
-        <div class="stat-card gc px-5 py-3 rounded-2xl min-w-[110px]">
+      <div class="grid grid-cols-2 gap-2.5 w-full md:flex md:gap-3 md:w-auto">
+        <div class="stat-card gc px-4 py-3 rounded-2xl md:min-w-[110px] min-w-0">
           <p class="text-[9px] text-slate-500 font-bold mb-1">자산 총액</p>
-          <p class="text-lg font-black" id="s-total">₩0</p>
+          <p class="text-base md:text-lg font-black break-all" id="s-total">₩0</p>
         </div>
-        <div class="stat-card gc px-5 py-3 rounded-2xl min-w-[110px] border-l-2 border-emerald-500">
+        <div class="stat-card gc px-4 py-3 rounded-2xl md:min-w-[110px] min-w-0 border-l-2 border-emerald-500">
           <p class="text-[9px] text-slate-500 font-bold mb-1" id="s-inc-lbl">이달 수입</p>
-          <p class="text-lg font-black text-emerald-400" id="s-inc">₩0</p>
+          <p class="text-base md:text-lg font-black text-emerald-400 break-all" id="s-inc">₩0</p>
           <p class="text-[9px] font-bold mt-0.5 h-3" id="s-inc-delta"></p>
         </div>
-        <div class="stat-card gc px-5 py-3 rounded-2xl min-w-[110px] border-l-2 border-rose-500">
+        <div class="stat-card gc px-4 py-3 rounded-2xl md:min-w-[110px] min-w-0 border-l-2 border-rose-500">
           <p class="text-[9px] text-slate-500 font-bold mb-1" id="s-exp-lbl">이달 지출</p>
-          <p class="text-lg font-black text-rose-400" id="s-exp">₩0</p>
+          <p class="text-base md:text-lg font-black text-rose-400 break-all" id="s-exp">₩0</p>
           <p class="text-[9px] font-bold mt-0.5 h-3" id="s-exp-delta"></p>
         </div>
-        <div class="stat-card gc px-5 py-3 rounded-2xl min-w-[110px] border-l-2 border-indigo-500">
+        <div class="stat-card gc px-4 py-3 rounded-2xl md:min-w-[110px] min-w-0 border-l-2 border-indigo-500">
           <p class="text-[9px] text-slate-500 font-bold mb-1">저축률</p>
-          <p class="text-lg font-black" id="s-rate">0%</p>
+          <p class="text-base md:text-lg font-black" id="s-rate">0%</p>
         </div>
       </div>
     </div>
@@ -553,23 +553,12 @@ async function fetchP(ticker,isUS){
   const k=ticker.toUpperCase().trim();
   if(!k)return null;
   if(lp[k])return lp[k];
-  const sym=isUS?k:(/^\d{6}$/.test(k)?k+'.KS':k);
-  const yu=`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=5d`;
-  const proxies=[
-    `https://api.allorigins.win/get?url=${encodeURIComponent(yu)}`,
-    `https://api.allorigins.win/get?url=${encodeURIComponent(yu.replace('query1','query2'))}`,
-    `https://corsproxy.io/?${encodeURIComponent(yu)}`
-  ];
-  for(const px of proxies){
-    try{
-      const res=await fetch(px,{signal:AbortSignal.timeout(8000)});
-      if(!res.ok)continue;
-      const txt=await res.text();
-      let d;try{const w=JSON.parse(txt);d=typeof w.contents==='string'?JSON.parse(w.contents):w;}catch{continue;}
-      const p=d?.chart?.result?.[0]?.meta?.regularMarketPrice||d?.chart?.result?.[0]?.meta?.previousClose;
-      if(p>0){const rate=usd>0?usd:1380;lp[k]={raw:p,krw:isUS?p*rate:p};return lp[k];}
-    }catch{}
-  }
+  try{
+    const res=await fetch(`/api/quote?ticker=${encodeURIComponent(k)}&us=${isUS?1:0}`,{signal:AbortSignal.timeout(8000)});
+    if(!res.ok)return null;
+    const d=await res.json();
+    if(d.price>0){const rate=usd>0?usd:1380;lp[k]={raw:d.price,krw:isUS?d.price*rate:d.price};return lp[k];}
+  }catch{}
   return null;
 }
 
