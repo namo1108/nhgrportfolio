@@ -74,7 +74,7 @@ async function handleQuote(request) {
   const ticker = (url.searchParams.get("ticker") || "").trim().toUpperCase();
   if (!ticker) return json({ error: "ticker required" }, 400);
   const isUS = url.searchParams.get("us") === "1";
-  const sym = isUS ? ticker : (/^\d{6}$/.test(ticker) ? ticker + ".KS" : ticker);
+  const sym = isUS ? ticker : (ticker.includes(".") ? ticker : ticker + ".KS");
   const yu = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`;
 
   try {
