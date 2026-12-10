@@ -92,7 +92,8 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
 .note{font-size:14px;color:var(--mut)}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ink);margin-top:22px}
 .trio>div{padding:12px 10px 4px 0;border-right:1px solid var(--rule)}.trio>div+div{padding-left:14px}.trio>div:last-child{border-right:0}
-.trio .num{font-size:clamp(19px,2.4vw,26px);display:block;margin-top:2px}
+.trio .num{font-size:clamp(19px,2.4vw,26px);display:block;margin-top:2px;max-width:100%;overflow:hidden}
+#net,#aTotal{max-width:100%;overflow:hidden}
 .trio small{display:block;font-size:13px;color:var(--mut)}
 .up{color:var(--blue)}.dn{color:var(--red)}
 .meter{height:8px;background:var(--soft);border-radius:4px;margin-top:18px;overflow:hidden;display:flex}.meter span{height:100%}
@@ -168,6 +169,7 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
     <select id="qWho" class="ctl" aria-label="작성자"><option value="">모두</option><option value="me" id="qMe">나</option><option value="other" id="qOther">가람</option></select>
     <select id="qType" class="ctl" aria-label="구분"><option value="">수입·지출</option><option>수입</option><option>지출</option></select>
     <input id="qText" class="ctl" type="search" placeholder="메모·분류 검색">
+    <button class="btn ghost" id="impBtn" style="width:auto">엑셀 가져오기</button><input type="file" id="impFile" accept=".xlsx,.xls,.csv,.txt" multiple class="hide">
     <button class="btn ghost" id="csv" style="width:auto">CSV 내보내기</button>
   </div>
   <div id="list"></div>
@@ -232,6 +234,27 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
   <div class="grid2"><div class="f"><label for="mMemo">내용</label><input id="mMemo" maxlength="80"></div><div class="f"><label for="mDate">날짜</label><input id="mDate" type="date"></div></div>
   <div class="f"><label for="mWho">작성자</label><select id="mWho"></select></div>
   <div class="acts"><button class="btn danger" id="mDel">삭제</button><button class="btn ghost" id="mCancel">취소</button><button class="btn" id="mOk">수정 저장</button></div>
+</div></div>
+<style>
+#imp .box{width:min(620px,100%)}
+.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 2px;border-bottom:1px solid var(--rule)}
+.irow input[type=checkbox]{width:22px;height:22px;margin-top:2px;accent-color:var(--teal)}
+.irow .d{overflow:hidden}.irow .d b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.irow .d small{display:block;color:var(--mut);font-size:13px}
+.irow select{display:block;margin-top:6px;min-height:36px;border:1px solid var(--rule);border-radius:8px;padding:0 8px;background:var(--bg);font-size:14px;max-width:100%}
+.irow .num{font-size:16px;text-align:right}
+.irow.off{opacity:.45}
+.flag{display:table;font-size:12px;color:#8a5a00;background:#fff3cf;border-radius:6px;padding:1px 6px;margin-top:4px}
+</style>
+<div class="modal hide" id="imp"><div class="box">
+  <h3>거래내역 가져오기</h3>
+  <p class="sub" id="impFileName"></p>
+  <div class="grid2" style="margin-bottom:8px"><div class="f" style="margin:0"><label for="impWho">누구 내역인가요?</label><select id="impWho"></select></div>
+    <div class="f" style="margin:0"><label for="impShow">보기</label><select id="impShow"><option value="all">전체</option><option value="on">저장할 것만</option><option value="off">제외한 것만</option></select></div></div>
+  <div class="sinfo" id="impSum" style="border:0;padding:0;margin:8px 0 10px"></div>
+  <div id="impList" style="max-height:44vh;overflow-y:auto;border-top:1px solid var(--ink)"></div>
+  <p class="sub" id="impWarn" style="margin-top:10px">분류가 틀렸으면 고쳐 주세요. 고친 분류는 기억했다가 다음부터 자동으로 적용해요.</p>
+  <div class="acts" style="grid-template-columns:1fr 1.6fr"><button class="btn ghost" id="impCancel">취소</button><button class="btn" id="impOk">저장</button></div>
 </div></div>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo" type="button" class="hide">되돌리기</button></div>
 <footer class="wrap foot">금액은 원 단위로 반올림해 저장합니다. 해외 주식 평가금액 = 수량 × 현재가(USD) × 환율. 손익은 매입단가 × 수량(해외는 매입 당시 환율)과 비교합니다.</footer>
@@ -350,8 +373,15 @@ function render(){
   $('sPLr').textContent=sCost?`수익률 ${(pl/sCost*100).toFixed(2)}% · 매입가 입력 종목 기준`:'매입단가를 넣으면 손익이 계산돼요';
   const bt=Object.values(budget).reduce((s,v)=>s+(+v||0),0),used=mon.filter(r=>r.type==='지출'&&budget[r.cat]).reduce((s,r)=>s+calcA(r),0);
   $('sBud').textContent=bt?Math.round(used/bt*100)+'%':'–';$('sBud').className='num'+(bt&&used>bt?' out':'');$('sBudN').textContent=bt?`${won(used)} / ${won(bt)}`:'예산 탭에서 설정';
-  renderList(mon);if(tab==='stats')renderStats();renderAssets();renderBudget(mon);
+  renderList(mon);if(tab==='stats')renderStats();renderAssets();renderBudget(mon);fitSoon();
 }
+/* 칸보다 숫자가 길면 글자 크기를 칸에 맞게 자동으로 줄임 (최소 12px) */
+const FIT='#net,#aTotal,.trio .num,.cat>.num';
+function fitAll(){for(const el of document.querySelectorAll(FIT)){el.style.fontSize='';if(!el.clientWidth||el.scrollWidth<=el.clientWidth)continue;
+  let fs=parseFloat(getComputedStyle(el).fontSize);const r=el.clientWidth/el.scrollWidth;fs=Math.max(12,Math.floor(fs*r));el.style.fontSize=fs+'px';
+  while(el.scrollWidth>el.clientWidth&&fs>12){fs--;el.style.fontSize=fs+'px'}}}
+let fitQ=0;const fitSoon=()=>{cancelAnimationFrame(fitQ);fitQ=requestAnimationFrame(fitAll)};
+new ResizeObserver(fitSoon).observe(document.body);document.fonts?.ready?.then(fitSoon);
 function delta(c,p,goodUp){if(p<=0)return c>0?'전월 기록 없음':'';const pct=Math.round((c-p)/p*100);if(!pct)return '전월과 같음';
   const up=pct>0;return `<span class="${up===goodUp?'up':'dn'}">${up?'▲':'▼'} ${Math.abs(pct)}%</span> 전월 대비`}
 const monthRecs=()=>rec.filter(r=>r.type!=='자산'&&r.date.startsWith(curYM));
@@ -468,9 +498,120 @@ $('budList').addEventListener('change',e=>{const k=e.target.dataset.bud;if(!k)re
 /* ── 토스트 · CSV ── */
 let tt;function toast(msg,undo){$('toastMsg').textContent=msg;$('toastUndo').classList.toggle('hide',!undo);$('toastUndo').onclick=()=>{$('toast').classList.remove('show');undo&&undo()};
   $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),undo?6000:2400)}
+/* ── 가져오기: 은행·카드·증권사 엑셀/CSV를 그대로 넣으면 열을 찾아 읽고 자동 분류 ── */
+const RULES=[ // [분류, 키워드…] — 위에서부터 먼저 맞는 것
+ ['관리비','관리비','아파트관리','도시가스','가스요금','전기요금','한전','수도요금','수도사업'],
+ ['임대료','월세','임대료','임차료'],
+ ['보험','보험','생명','화재해상','손해보험','손보','라이프'],
+ ['금융/대출','대출이자','이자납입','원리금','대출','할부수수료','연회비','수수료'],
+ ['교통','주유','에너지','칼텍스','s-oil','에쓰오일','오일뱅크','알뜰주유','택시','카카오t','카카오모빌리티','티머니','캐시비','코레일','srt','고속도로','하이패스','주차','버스','지하철','쏘카','타다','충전'],
+ ['경조금','축의','조의','부의','경조','화환'],
+ ['문화/여가','cgv','메가박스','롯데시네마','넷플릭스','netflix','유튜브','youtube','티빙','웨이브','쿠팡플레이','디즈니','멜론','지니뮤직','스포티파이','왓챠','항공','에어','air','호텔','리조트','야놀자','여기어때','아고다','agoda','booking','에어비앤비','airbnb','인터파크','트립','골프','헬스','필라테스','요가','pc방','노래','볼링','캠핑','여행','티켓','yes24','교보문고','알라딘','도서','서점'],
+ ['식비','배달의민족','배민','요기요','쿠팡이츠','스타벅스','starbucks','커피','카페','cafe','이디야','메가엠지씨','메가커피','컴포즈','투썸','빽다방','폴바셋','블루보틀','파리바게뜨','뚜레쥬르','베이커리','제과','맥도날드','버거','롯데리아','kfc','맘스터치','서브웨이','치킨','bbq','bhc','교촌','피자','도미노','김밥','분식','국밥','식당','한식','중식','일식','초밥','스시','라멘','고기','갈비','삼겹','곱창','포차','주점','호프','술집','반찬','떡','정육','gs25','cu ','씨유','세븐일레븐','이마트24','미니스톱','편의점','푸드','식품','레스토랑','뷔페','샤브','마라'],
+ ['생활비','이마트','홈플러스','롯데마트','코스트코','트레이더스','하나로마트','농협','마트','쿠팡','coupang','컬리','다이소','생활','약국','병원','의원','치과','한의원','세탁','미용','헤어','네일','통신','skt','sk텔레콤','kt ','lg유플러스','유플러스','알뜰폰','동물병원','펫'],
+ ['쇼핑','무신사','29cm','지그재그','에이블리','w컨셉','올리브영','백화점','아울렛','신세계','현대백화점','롯데쇼핑','11번가','g마켓','지마켓','옥션','ssg','네이버페이','naverpay','스마트스토어','알리','aliexpress','테무','temu','유니클로','자라','zara','나이키','아디다스','애플','apple','삼성전자','하이마트','전자랜드','ikea','이케아','오늘의집'],
+];
+const IN_RULES=[['급여','급여','월급','salary','임금'],['상여금','상여','성과급','보너스','인센티브'],['이자배당금','이자','배당','결산'],['스톡옵션','스톡옵션']];
+const SKIP=[ // 기본으로 '제외' 체크 — 다른 곳에서 이미 잡혔거나 내 돈끼리 오간 것
+ [/카드.?대금|카드.?결제|신한카드|현대카드|삼성카드|국민카드|롯데카드|하나카드|비씨카드|bc카드|우리카드/i,'카드대금 (카드 승인에서 이미 잡힘)'],
+ [/증권|투자증권|주식매수|예탁금|cma/i,'증권계좌 이체'],
+ [/본인|내계좌|자기앞|적금|청약|저축|예금이체|정기예금/i,'내 계좌로 옮긴 돈'],
+];
+const LC='nhgr_catmap_v1';let catMap=ls.get(LC,{});
+const normM=m=>String(m||'').toLowerCase().replace(/\(주\)|주식회사|㈜|\s+/g,'').slice(0,24);
+function guessCat(type,memo){const k=normM(memo);if(catMap[k])return catMap[k];const m=' '+String(memo||'').toLowerCase()+' ';
+  for(const [c,...ws] of (type==='수입'?IN_RULES:RULES))if(ws.some(w=>m.includes(w)))return type+'|'+c;
+  return type==='수입'?'수입|이자배당금':'지출|생활비'}
+let XLSX_P=null;const loadXLSX=()=>XLSX_P||(XLSX_P=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XLSX_P=null;no()};document.head.appendChild(s)}));
+function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>String(x).trim()))rows.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>String(x).trim()))rows.push(row);return rows}
+async function readSheet(file){const name=file.name.toLowerCase();
+  if(name.endsWith('.csv')||name.endsWith('.txt')){const buf=await file.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\ufffd'))try{t=new TextDecoder('euc-kr').decode(buf)}catch{}return [parseCSV(t)]}
+  const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+  return wb.SheetNames.map(n=>X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}))}
+const H_DATE=/거래일|이용일|승인일|사용일|결제일|매매일|체결일|일자|날짜|일시|date/i,H_TIME=/시간|시각/;
+const H_DESC=/가맹점|이용처|사용처|이용하신곳|거래처|상호|적요|내용|기재|메모|받는분|보낸분|받는\s*분|입금자|송금인|종목명|비고|거래구분/;
+const H_OUT=/출금|찾으신|지급|인출|보내신/,H_IN=/입금|맡기신|받으신/,H_AMT=/이용금액|승인금액|결제금액|사용금액|거래금액|매매금액|정산금액|금액/,H_CANCEL=/취소|승인구분|상태|구분/;
+function toDate(v){if(v instanceof Date&&!isNaN(v))return ymd(new Date(v.getTime()+60000));if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return ymd(new Date(d.getTime()+d.getTimezoneOffset()*6e4))}
+  const s=String(v).trim();let m=s.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);if(m)return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m=s.match(/^(\d{4})(\d{2})(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=s.match(/^(\d{2})[-./](\d{1,2})[-./](\d{1,2})/);if(m)return `20${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m=s.match(/^(\d{1,2})[-./월]\s*(\d{1,2})/);if(m){const t=new Date(),y=(+m[1]>t.getMonth()+1)?t.getFullYear()-1:t.getFullYear();return `${y}-${pad(+m[1])}-${pad(+m[2])}`}return ''}
+const money=v=>{if(typeof v==='number')return v;const s=String(v).replace(/[,\s원₩]/g,'');if(!/\d/.test(s))return NaN;const neg=/^-|^\(.*\)$|^△|^▲/.test(s);const n=parseFloat(s.replace(/[^\d.]/g,''));return neg?-n:n};
+const DESC_P=[/가맹점|이용처|사용처|이용하신곳|상호/,/기재내용|거래내용|받는분|보낸분|입금자|송금인|거래처|종목명|^내용$|내용/,/적요|메모|비고/];
+const pickDesc=H=>{for(const re of DESC_P){const i=H.findIndex(x=>x&&re.test(x)&&!H_DATE.test(x)&&!/금액|잔액/.test(x));if(i>=0)return i}return -1};
+function detect(rows){let best=null;
+  for(let h=0;h<Math.min(rows.length,40);h++){const H=rows[h].map(x=>String(x??'').replace(/\s+/g,''));const f=re=>H.findIndex(x=>x&&re.test(x));
+    const c={date:f(H_DATE),desc:pickDesc(H),desc2:H.findIndex(x=>/적요|비고|메모/.test(x)),out:H.findIndex(x=>x&&H_OUT.test(x)&&!/후|잔액|일/.test(x)),inn:H.findIndex(x=>x&&H_IN.test(x)&&!/후|잔액|일|자명|인$/.test(x)),amt:H.findIndex(x=>x&&H_AMT.test(x)&&!/할인|포인트|잔액|수수료|원금|합계/.test(x)),cancel:H.findIndex(x=>x&&/취소|승인구분|상태/.test(x)),io:H.findIndex(x=>x==='구분'||/입출|거래종류|매매구분|거래구분/.test(x))};
+    const score=(c.date>=0)*3+(c.out>=0||c.inn>=0||c.amt>=0)*3+(c.desc>=0);
+    if(c.date>=0&&(c.out>=0||c.inn>=0||c.amt>=0)&&(!best||score>best.score))best={h,c,score}}
+  return best}
+function sourceOf(name,rows){const t=(name+' '+rows.slice(0,8).flat().join(' ')).replace(/\s+/g,'');
+  for(const s of ['신한카드','현대카드','삼성카드','신한은행','우리은행','신한투자증권','국민카드','KB국민','하나','토스','카카오'])if(t.includes(s))return s;
+  return ''}
+let impRows=[];
+$('impBtn').onclick=()=>{if(offline&&!PREVIEW)return toast('서버에 연결됐을 때만 가져올 수 있어요');$('impFile').click()};
+$('impFile').onchange=async()=>{const files=[...$('impFile').files];$('impFile').value='';if(!files.length)return;toast('파일을 읽는 중…');
+  const have=new Set(rec.map(r=>r.date+'|'+r.type+'|'+Math.round(r.amt))),out=[],names=[];let failed=[];
+  for(const file of files){let sheets;try{sheets=await readSheet(file)}catch{failed.push(file.name+' (암호가 걸렸거나 읽을 수 없는 파일)');continue}
+    let got=0;
+    for(const rows of sheets){if(!rows||rows.length<2)continue;
+      const H0=rows[0].map(x=>String(x).trim());
+      if(H0.includes('날짜')&&H0.includes('구분')&&H0.includes('금액')){ // 가계부 내보내기 형식
+        const ix=n=>H0.indexOf(n);for(const a of rows.slice(1)){const g=n=>ix(n)<0?'':String(a[ix(n)]??'').trim();const type=g('구분'),date=toDate(g('날짜')),amt=Math.abs(Math.round(money(g('금액'))));
+          if(!['수입','지출','자산'].includes(type)||!date||!amt)continue;const cat=g('분류').replace(/\s+/g,'');const tk=g('티커').toUpperCase();
+          out.push({date,type,amt,memo:g('내용'),cat:type+'|'+(cat||'생활비'),src:'가계부',who:g('작성자'),tk,qty:toNum(g('수량')),unit:toNum(g('매입단가'))});got++}continue}
+      const d=detect(rows);if(!d)continue;const {h,c}=d,isCard=c.out<0&&c.inn<0,src=sourceOf(file.name,rows.slice(0,h+1))||(isCard?'카드':'은행');
+      for(const a of rows.slice(h+1)){const date=toDate(a[c.date]);if(!date)continue;
+        const memo=(String(c.desc>=0?a[c.desc]:'').trim()||String(c.desc2>=0?a[c.desc2]:'').trim()).replace(/\s+/g,' ');const st=String(c.cancel>=0?a[c.cancel]:'')+String(c.io>=0?a[c.io]:'');
+        let type,amt;
+        if(c.out>=0||c.inn>=0){const o=c.out>=0?money(a[c.out]):NaN,i=c.inn>=0?money(a[c.inn]):NaN;if(o>0){type='지출';amt=o}else if(i>0){type='수입';amt=i}else continue}
+        else{const v=money(a[c.amt]);if(!v||isNaN(v))continue;
+          if(/매도/.test(st)){type='수입';amt=Math.abs(v)}else if(/입금|매도/.test(st)&&!isCard){type='수입';amt=Math.abs(v)}else if(/출금/.test(st)){type='지출';amt=Math.abs(v)}
+          else if(v<0||/취소/.test(st)){type='취소';amt=Math.abs(v)}else{type='지출';amt=v}}
+        amt=Math.round(amt);if(!amt)continue;
+        const r={date,type,amt,memo:memo||(src?src+' 거래':'거래'),src:src||file.name,who:''};
+        if(type==='취소'){r.skip='승인 취소';r.cat='지출|생활비'}else{r.cat=guessCat(type,r.memo)}
+        if(!r.skip&&type==='지출')for(const [re,why] of SKIP)if(!isCard&&re.test(r.memo)){r.skip=why;break}
+        if(!r.skip&&/매수|매도/.test(st+r.memo))r.skip='주식 매매 (자산 탭에서 수량 수정)';
+        if(!r.skip&&type==='수입'&&!/급여|월급|상여|성과|이자|배당|결산|보너스/.test(r.memo))r.flag='이체로 받은 돈일 수 있어요 — 수입이 맞는지 확인';
+        out.push(r);got++}}
+    got?names.push(file.name+` (${got}건)`):failed.push(file.name+' (거래 표를 찾지 못함)')}
+  // 승인 취소: 같은 날짜·금액의 결제와 서로 상쇄
+  for(const x of out.filter(r=>r.type==='취소')){const y=out.find(r=>r.type==='지출'&&!r.skip&&r.amt===x.amt&&r.memo.replace(/\s/g,'')===x.memo.replace(/\s/g,''))||out.find(r=>r.type==='지출'&&!r.skip&&r.amt===x.amt);if(y)y.skip='승인 취소된 결제'}
+  // 이미 있는 내역·파일 안 중복
+  const seen=new Set();for(const r of out){if(r.type==='취소')continue;const k=r.date+'|'+r.type+'|'+r.amt;
+    if(!r.skip&&have.has(k))r.skip='가계부에 같은 날 같은 금액이 이미 있음';if(!r.skip&&seen.has(k+'|'+r.memo))r.skip='파일 안에서 중복';seen.add(k+'|'+r.memo)}
+  impRows=out.filter(r=>r.type!=='취소').sort((a,b)=>b.date.localeCompare(a.date)).map((r,i)=>({...r,i,on:!r.skip}));
+  if(!impRows.length){toast(failed.length?'읽을 수 있는 거래가 없어요: '+failed.join(', '):'가져올 거래가 없어요');return}
+  $('impFileName').textContent=names.join(' · ')+(failed.length?' · 못 읽음: '+failed.join(', '):'');
+  $('impWho').innerHTML=[ME,OTHER,'공동'].map(n=>`<option>${esc(n)}</option>`).join('');$('impShow').value='all';
+  drawImp();$('imp').classList.remove('hide')};
+const catOpts=v=>Object.entries(CATS).filter(([t])=>t!=='자산').map(([t,cs])=>`<optgroup label="${t}">${cs.map(c=>`<option value="${t}|${c}"${v===t+'|'+c?' selected':''}>${t} · ${lbl(c)}</option>`).join('')}</optgroup>`).join('');
+function drawImp(){const show=$('impShow').value,L=impRows.filter(r=>show==='all'||(show==='on')===r.on);
+  $('impList').innerHTML=L.map(r=>{const t=r.cat.split('|')[0];return `<div class="irow${r.on?'':' off'}" data-i="${r.i}"><input type="checkbox" ${r.on?'checked':''} aria-label="저장"><div class="d"><b>${esc(r.memo)}</b><small>${r.date} · ${esc(r.src)}</small>${r.skip?`<span class="flag">${esc(r.skip)}</span>`:r.flag?`<span class="flag">${esc(r.flag)}</span>`:''}<select>${catOpts(r.cat)}</select></div><span class="num ${t==='수입'?'in':'out'}">${t==='수입'?'+':'−'}${won(r.amt)}</span></div>`}).join('')||'<div class="empty">해당하는 내역이 없어요</div>';
+  sumImp()}
+function sumImp(){const on=impRows.filter(r=>r.on);let i=0,o=0;for(const r of on)r.cat.startsWith('수입')?i+=r.amt:o+=r.amt;const ds=on.map(r=>r.date).sort();
+  $('impSum').innerHTML=`<span>저장할 내역</span><span class="num">${on.length}건 <span class="mut" style="font-weight:500">/ 제외 ${impRows.length-on.length}건</span></span>`+(ds.length?`<span>기간</span><span class="num">${ds[0]} ~ ${ds[ds.length-1]}</span>`:'')+`<span>수입</span><span class="num in">${won(i)}</span><span>지출</span><span class="num out">${won(o)}</span>`;
+  $('impOk').disabled=!on.length;$('impOk').textContent=on.length?`${on.length}건 저장`:'저장할 내역 없음'}
+$('impShow').onchange=drawImp;
+$('impList').addEventListener('change',e=>{const row=e.target.closest('.irow');if(!row)return;const r=impRows[+row.dataset.i];
+  if(e.target.type==='checkbox'){r.on=e.target.checked;row.classList.toggle('off',!r.on)}
+  else{r.cat=e.target.value;r.fixed=true;const t=r.cat.split('|')[0],n=row.querySelector('.num');n.className='num '+(t==='수입'?'in':'out');n.textContent=(t==='수입'?'+':'−')+won(r.amt)}sumImp()});
+$('impCancel').onclick=()=>{impRows=[];$('imp').classList.add('hide')};
+$('impOk').onclick=async()=>{const list=impRows.filter(r=>r.on);if(!list.length)return;$('impOk').disabled=$('impCancel').disabled=true;let ok=0,fail=0;const who=$('impWho').value;
+  for(const r of list)if(r.fixed)catMap[normM(r.memo)]=r.cat;try{localStorage.setItem(LC,JSON.stringify(catMap))}catch{}
+  for(const x of list){const[type,cat]=x.cat.split('|');const raw=x.tk&&isStock(cat)?JSON.stringify({ticker:x.tk,qty:x.qty,unitPrice:x.unit,currentPrice:x.unit,usdRate:cat==='주식(해외)'?(usd||null):null,memo:x.memo}):x.memo;
+    const r=toV({id:`${Date.now()}_${Math.random().toString(36).slice(2,8)}`,writer:x.who||who,type,cat,amt:x.amt,memo:raw,date:x.date});
+    try{const d=await api.insert(payloadOf(r));rec.unshift(d&&d.id?toV(d):r);ok++}catch{fail++}$('impOk').textContent=`저장 중… ${ok+fail}/${list.length}`}
+  cache();impRows=[];$('imp').classList.add('hide');$('impOk').disabled=$('impCancel').disabled=false;
+  const last=list.map(r=>r.date).sort().pop();if(last)curYM=last.slice(0,7);render();
+  toast(fail?`${ok}건 저장, ${fail}건 실패`:`${ok}건을 저장했어요`)};
 $('csv').onclick=()=>{const rows=[...filtered(monthRecs()),...rec.filter(r=>r.type==='자산'&&whoOK(r))];if(!rows.length)return toast('내보낼 내역이 없어요');
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const csv='﻿'+[['날짜','구분','분류','작성자','내용','티커','수량','금액'],...rows.map(r=>[r.date,r.type,r.cat,r.writer,r.memo,r.ticker||'',r.qty||'',calcA(r)])].map(a=>a.map(q).join(',')).join('\r\n');
+  const csv='﻿'+[['날짜','구분','분류','작성자','내용','티커','수량','매입단가','금액'],...rows.map(r=>[r.date,r.type,r.cat,r.writer,r.memo,r.ticker||'',r.qty||'',r.unit||'',calcA(r)])].map(a=>a.map(q).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`가계부_${curYM}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 
 /* ── 미리보기 모드: 예시 데이터·예시 시세 (배포본은 PREVIEW=false) ── */
