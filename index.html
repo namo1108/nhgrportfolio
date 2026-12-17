@@ -162,9 +162,9 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
 .row .r{text-align:right}.row .r .num{font-size:18px;display:block}.row .r small{font-size:13px;color:var(--mut);white-space:nowrap}
 .empty{padding:48px 16px;text-align:center;color:var(--mut);border:1px dashed var(--rule);border-radius:14px}
 </style>
-<nav class="wrap"><div class="tabs" id="tabs"><button class="on" data-p="list">내역</button><button data-p="stats">통계</button><button data-p="assets">자산</button><button data-p="budget">예산</button></div></nav>
+<nav class="wrap"><div class="tabs" id="tabs"><button class="on" data-p="assets">자산</button><button data-p="stats">통계</button><button data-p="budget">예산</button><button data-p="list">내역</button><button data-p="calc">계산기</button></div></nav>
 
-<section class="wrap panel" id="p-list">
+<section class="wrap panel hide" id="p-list">
   <div class="bar">
     <select id="qWho" class="ctl" aria-label="작성자"><option value="">모두</option><option value="me" id="qMe">나</option><option value="other" id="qOther">가람</option></select>
     <select id="qType" class="ctl" aria-label="구분"><option value="">수입·지출</option><option>수입</option><option>지출</option></select>
@@ -199,7 +199,7 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
 .ahead .big{font-size:clamp(34px,5vw,52px);margin:0}
 .agroup h4{display:flex;justify-content:space-between;margin:18px 0 0;padding:6px 0;border-bottom:1px solid var(--ink);font-size:15px}
 </style>
-<section class="wrap panel hide" id="p-assets">
+<section class="wrap panel" id="p-assets">
   <div class="ahead">
     <div><div class="lbl">자산 총액</div><div class="big num" id="aTotal">₩0</div></div>
     <div><div class="lbl">주식 평가금액</div><div class="num" style="font-size:24px" id="aStock">₩0</div></div>
@@ -211,6 +211,95 @@ button,input,select{font:inherit;font-size:16px;color:inherit}button{cursor:poin
 
 <section class="wrap panel hide" id="p-budget">
   <h3>예산 관리</h3><p class="sub" id="budSub"></p><div id="budList"></div>
+</section>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.calc .seg{max-width:420px}
+.cbox{background:var(--soft);border-radius:14px;padding:16px}
+.cbox h4{margin:2px 0 10px;font-size:15px}
+.chk{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--teal)}
+.cout{position:sticky;top:12px;border:1px solid var(--rule);border-radius:14px;padding:18px;background:var(--card)}
+.cout .big{font-size:clamp(30px,4.5vw,44px);margin:4px 0 2px}
+.cout .sinfo{border-top:1px solid var(--ink);margin-top:14px;padding-top:10px;gap:7px 12px;font-size:15px}
+.cout .sinfo .tot{font-weight:800}
+.cnote{font-size:13px;color:var(--mut);margin-top:12px;line-height:1.5}
+.cg{display:none}.cg.on{display:block}
+@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}.cout{position:static}}
+@media(max-width:520px){.cbox .grid2,#p-calc>.grid2{grid-template-columns:minmax(0,1fr);gap:0}.cbox .amt{font-size:18px!important}}
+</style>
+<section class="wrap panel hide" id="p-calc">
+  <h3>거래 예상 계산기</h3><p class="sub">사고팔 때 드는 세금·수수료와 손에 쥐는 돈을 미리 계산해요. 값을 바꾸면 바로 다시 계산돼요.</p>
+  <div class="grid2" style="max-width:640px">
+    <div class="seg" id="cKind"><button type="button" data-k="stock" class="on">주식</button><button type="button" data-k="home">부동산</button></div>
+    <div class="seg" id="cSide"><button type="button" data-s="buy" class="on">살 때</button><button type="button" data-s="sell">팔 때</button></div>
+  </div>
+  <div class="calc">
+    <div>
+      <!-- 주식 살 때 -->
+      <div class="cg on" id="g-stock-buy"><div class="cbox">
+        <div class="f"><label for="sbPick">보유 종목에서 불러오기 (선택)</label><select id="sbPick" class="pick"></select></div>
+        <div class="grid2"><div class="f"><label for="sbMk">시장</label><select id="sbMk"><option value="kr">국내</option><option value="us">해외 (USD)</option></select></div>
+          <div class="f"><label for="sbFee">매매 수수료 (%)</label><input id="sbFee" class="amt" inputmode="decimal" value="0.015"></div></div>
+        <div class="grid2"><div class="f"><label for="sbQty">살 수량 (주)</label><input id="sbQty" class="amt" inputmode="decimal" value="10"></div>
+          <div class="f"><label for="sbPrice" id="sbPriceL">매수가 (원)</label><input id="sbPrice" class="amt" inputmode="decimal" value="70,000"></div></div>
+        <div class="f us-only hide"><label for="sbFx">환율 (원/USD)</label><input id="sbFx" class="amt" inputmode="decimal"></div>
+        <h4 style="margin-top:8px">이미 갖고 있다면 (평단 계산)</h4>
+        <div class="grid2"><div class="f"><label for="sbHaveQty">보유 수량</label><input id="sbHaveQty" class="amt" inputmode="decimal" placeholder="0"></div>
+          <div class="f"><label for="sbHaveAvg" id="sbHaveAvgL">보유 평단 (원)</label><input id="sbHaveAvg" class="amt" inputmode="decimal" placeholder="0"></div></div>
+      </div></div>
+      <!-- 주식 팔 때 -->
+      <div class="cg" id="g-stock-sell"><div class="cbox">
+        <div class="f"><label for="ssPick">보유 종목에서 불러오기 (선택)</label><select id="ssPick" class="pick"></select></div>
+        <div class="grid2"><div class="f"><label for="ssMk">시장</label><select id="ssMk"><option value="kospi">코스피</option><option value="kosdaq">코스닥</option><option value="us">해외 (USD)</option></select></div>
+          <div class="f"><label for="ssFee">매매 수수료 (%)</label><input id="ssFee" class="amt" inputmode="decimal" value="0.015"></div></div>
+        <div class="grid2"><div class="f"><label for="ssQty">팔 수량 (주)</label><input id="ssQty" class="amt" inputmode="decimal" value="10"></div>
+          <div class="f"><label for="ssAvg" id="ssAvgL">매수 평단 (원)</label><input id="ssAvg" class="amt" inputmode="decimal" value="68,500"></div></div>
+        <div class="f"><label for="ssPrice" id="ssPriceL">매도가 (원)</label><input id="ssPrice" class="amt" inputmode="decimal" value="71,200"></div>
+        <div class="us-only hide">
+          <div class="grid2"><div class="f"><label for="ssFx">팔 때 환율</label><input id="ssFx" class="amt" inputmode="decimal"></div>
+            <div class="f"><label for="ssBuyFx">살 때 환율</label><input id="ssBuyFx" class="amt" inputmode="decimal"></div></div>
+          <div class="f"><label for="ssYear">올해 이미 확정한 해외주식 손익 (원)</label><input id="ssYear" class="amt" inputmode="numeric" placeholder="0"></div>
+        </div>
+      </div></div>
+      <!-- 부동산 살 때 -->
+      <div class="cg" id="g-home-buy"><div class="cbox">
+        <div class="f"><label for="hbPrice">매매가 (원)</label><input id="hbPrice" class="amt" inputmode="numeric" value="500,000,000"></div>
+        <div class="grid2"><div class="f"><label for="hbN">이 집 포함 보유 주택 수</label><select id="hbN"><option value="1">1주택</option><option value="2">2주택</option><option value="3">3주택</option><option value="4">4주택 이상</option></select></div>
+          <div class="f"><label for="hbRate">중개보수 요율 (%)</label><input id="hbRate" class="amt" inputmode="decimal" placeholder="자동"></div></div>
+        <label class="chk"><input type="checkbox" id="hbAdj"> 조정대상지역 주택</label>
+        <label class="chk"><input type="checkbox" id="hbBig"> 전용 85㎡ 초과 (농어촌특별세)</label>
+        <label class="chk"><input type="checkbox" id="hbFirst"> 생애최초 주택 구입 (12억 이하, 최대 200만원 감면)</label>
+        <label class="chk"><input type="checkbox" id="hbVat" checked> 중개보수 부가세 10% 포함</label>
+        <div class="f"><label for="hbEtc">기타 비용 (법무사·국민주택채권 할인·이사 등)</label><input id="hbEtc" class="amt" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <div class="cbox" style="margin-top:12px">
+        <h4>주택담보대출</h4>
+        <div class="grid2"><div class="f"><label for="lnAmt">대출 금액 (원)</label><input id="lnAmt" class="amt" inputmode="numeric" value="300,000,000"></div>
+          <div class="f"><label for="lnRate">금리 (연 %)</label><input id="lnRate" class="amt" inputmode="decimal" value="4.0"></div></div>
+        <div class="grid2"><div class="f"><label for="lnYrs">기간 (년)</label><input id="lnYrs" class="amt" inputmode="numeric" value="30"></div>
+          <div class="f"><label for="lnType">상환 방식</label><select id="lnType"><option value="eq">원리금균등 (매달 같은 금액)</option><option value="pr">원금균등 (점점 줄어듦)</option><option value="bl">만기일시 (이자만 내다 마지막에 원금)</option></select></div></div>
+        <div class="grid2"><div class="f"><label for="lnGrace">거치 기간 (년, 이자만)</label><input id="lnGrace" class="amt" inputmode="numeric" placeholder="0"></div>
+          <div class="f"><label for="lnInc">부부 연소득 합계 (DSR 확인용)</label><input id="lnInc" class="amt" inputmode="numeric" placeholder="선택"></div></div>
+      </div></div>
+      <!-- 부동산 팔 때 -->
+      <div class="cg" id="g-home-sell"><div class="cbox">
+        <div class="grid2"><div class="f"><label for="hsPrice">파는 가격 (원)</label><input id="hsPrice" class="amt" inputmode="numeric" value="650,000,000"></div>
+          <div class="f"><label for="hsCost">샀던 가격 (원)</label><input id="hsCost" class="amt" inputmode="numeric" value="500,000,000"></div></div>
+        <div class="f"><label for="hsExp">필요경비 (살 때 취득세·중개보수, 확장·샷시 등)</label><input id="hsExp" class="amt" inputmode="numeric" value="7,700,000"></div>
+        <div class="grid2"><div class="f"><label for="hsBuyD">산 날</label><input id="hsBuyD" type="date" value="2022-03-15"></div>
+          <div class="f"><label for="hsSellD">팔 날</label><input id="hsSellD" type="date"></div></div>
+        <div class="grid2"><div class="f"><label for="hsLive">실제 거주 기간 (년)</label><input id="hsLive" class="amt" inputmode="decimal" value="3"></div>
+          <div class="f"><label for="hsRate">중개보수 요율 (%)</label><input id="hsRate" class="amt" inputmode="decimal" placeholder="자동"></div></div>
+        <div class="f"><label for="hsType">주택 수</label><select id="hsType"><option value="one">1세대 1주택</option><option value="gen">2주택 이상 (중과 없음)</option><option value="h2">조정지역 2주택 중과 (+20%p)</option><option value="h3">조정지역 3주택 이상 중과 (+30%p)</option></select></div>
+        <label class="chk"><input type="checkbox" id="hsAdjBuy"> 살 때 조정대상지역이었음 (비과세에 2년 거주 필요)</label>
+        <label class="chk"><input type="checkbox" id="hsJoint"> 부부 공동명의 (50:50)</label>
+        <label class="chk"><input type="checkbox" id="hsVat" checked> 중개보수 부가세 10% 포함</label>
+      </div></div>
+    </div>
+    <div class="cout" aria-live="polite"><div class="lbl" id="cBigL"></div><div class="big num" id="cBig">₩0</div><div class="note" id="cSub"></div><div class="sinfo" id="cRows"></div><div class="cnote" id="cNote"></div></div>
+  </div>
 </section>
 
 <style>
@@ -294,7 +383,7 @@ const LA='nhgr_acc_v3',LS='nhgr_sess_v3',LREC='nhgr_rec_cache_v1',LB='nhgr_budge
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 
 /* ── 상태 ── */
-let rec=[],lp={},usd=0,usdFallback=false,ME='나',OTHER='가람',wKey='me',fType='지출',curYM=today().slice(0,7),tab='list',offline=false,editId=null,budget=ls.get(LB,{});
+let rec=[],lp={},usd=0,usdFallback=false,ME='나',OTHER='가람',wKey='me',fType='지출',curYM=today().slice(0,7),tab='assets',offline=false,editId=null,budget=ls.get(LB,{});
 
 /* ── 레코드 변환 (기존 toV + 매입단가·환율) ── */
 function toV(r){let ex={};try{ex=JSON.parse(r.memo||'{}')}catch{}const s=ex&&typeof ex==='object'&&!!ex.ticker;
@@ -376,7 +465,7 @@ function render(){
   renderList(mon);if(tab==='stats')renderStats();renderAssets();renderBudget(mon);fitSoon();
 }
 /* 칸보다 숫자가 길면 글자 크기를 칸에 맞게 자동으로 줄임 (최소 12px) */
-const FIT='#net,#aTotal,.trio .num,.cat>.num';
+const FIT='#net,#aTotal,#cBig,.trio .num,.cat>.num';
 function fitAll(){for(const el of document.querySelectorAll(FIT)){el.style.fontSize='';if(!el.clientWidth||el.scrollWidth<=el.clientWidth)continue;
   let fs=parseFloat(getComputedStyle(el).fontSize);const r=el.clientWidth/el.scrollWidth;fs=Math.max(12,Math.floor(fs*r));el.style.fontSize=fs+'px';
   while(el.scrollWidth>el.clientWidth&&fs>12){fs--;el.style.fontSize=fs+'px'}}}
@@ -490,10 +579,97 @@ $('mDel').onclick=async()=>{if(!editId)return;const r=rec.find(x=>x.id===editId)
   catch(e){rec.unshift(r);cache();render();toast(e.message)}};
 
 /* ── 탭 · 필터 · 월 이동 ── */
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.p;for(const x of $('tabs').children)x.classList.toggle('on',x===b);for(const p of ['list','stats','assets','budget'])$('p-'+p).classList.toggle('hide',p!==tab);render()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.p;for(const x of $('tabs').children)x.classList.toggle('on',x===b);for(const p of ['list','stats','assets','budget','calc'])$('p-'+p).classList.toggle('hide',p!==tab);render();if(tab==='calc'){fillPicks();syncMk();calc()}};
 ['qWho','qType','qText'].forEach(i=>$(i).addEventListener('input',render));
 $('prev').onclick=()=>{curYM=shiftYM(curYM,-1);render()};$('next').onclick=()=>{curYM=shiftYM(curYM,1);render()};
 $('budList').addEventListener('change',e=>{const k=e.target.dataset.bud;if(!k)return;const v=toInt(e.target.value);if(v>0)budget[k]=v;else delete budget[k];ls.set(LB,budget);e.target.blur();render()});
+
+/* ── 거래 예상 계산기 (2026년 세율 기준) ── */
+let cKind='stock',cSide='buy';
+const V=id=>toNum($(id).value),C=id=>$(id).checked,fl=Math.floor;
+const pct=(n,d=2)=>(+n).toFixed(d).replace(/\.?0+$/,'')+'%';
+const BR=[[14e6,6,0],[5e7,15,126e4],[8.8e7,24,576e4],[1.5e8,35,1544e4],[3e8,38,1994e4],[5e8,40,2594e4],[1e9,42,3594e4],[Infinity,45,6594e4]];
+const progTax=(b,add=0)=>{if(b<=0)return{t:0,r:0};const[,r,d]=BR.find(x=>b<=x[0]);return{t:Math.max(0,b*(r+add)/100-d),r:r+add}};
+const brokerRate=p=>p<5e7?[0.6,25e4]:p<2e8?[0.5,8e5]:p<9e8?[0.4,0]:p<12e8?[0.5,0]:p<15e8?[0.6,0]:[0.7,0];
+function brokerFee(p,rateId,vatId){const[r0,cap]=brokerRate(p),ui=$(rateId).value.trim(),r=ui?toNum(ui):r0;let f=fl(p*r/100+1e-6);if(!ui&&cap)f=Math.min(f,cap);const v=C(vatId)?fl(f*0.1+1e-6):0;return{f,v,r,cap:!ui&&cap&&p*r/100>cap}}
+function row(k,v,cls=''){return `<span class="${cls}">${k}</span><span class="num ${cls}">${v}</span>`}
+function out(lbl,big,sub,rows,note,bigCls=''){$('cBigL').textContent=lbl;$('cBig').textContent=big;$('cBig').className='big num '+bigCls;$('cSub').textContent=sub;$('cRows').innerHTML=rows;$('cNote').textContent=note;fitSoon()}
+
+/* 대출 상환: 원리금균등·원금균등·만기일시, 거치 기간 지원 */
+function loanCalc(L,rate,yrs,type,grace){const r=rate/1200,n=Math.max(1,Math.round(yrs*12)),g=Math.min(Math.round((grace||0)*12),n-1),m=n-g;
+  if(!L)return{first:0,interest:0,yearPay:0};
+  if(type==='bl')return{first:Math.round(L*r),firstLbl:'매달 이자',later:0,interest:Math.round(L*r*n),yearPay:Math.round(L*r*12)};
+  const gi=Math.round(L*r*g);let pay,first,interest,later=0,laterLbl='';
+  if(type==='eq'){pay=r?L*r/(1-Math.pow(1+r,-m)):L/m;interest=gi+Math.round(pay*m-L);first=Math.round(pay)}
+  else{first=Math.round(L/m+L*r);interest=gi+Math.round(L*r*(m+1)/2);later=Math.round(L/m+(L/m)*r);laterLbl='마지막 달 상환액';pay=first}
+  if(g){return{first:Math.round(L*r),firstLbl:`거치 ${g/12}년 동안 매달 이자`,later:first,laterLbl:type==='eq'?'거치 후 매달 상환액':'거치 후 첫 달 상환액',interest,yearPay:Math.round(type==='eq'?pay*12:first*12)}}
+  return{first,firstLbl:type==='eq'?'매달 상환액':'첫 달 상환액',later,laterLbl,interest,yearPay:Math.round(pay*12)}}
+function calc(){const g=`${cKind}-${cSide}`;for(const el of document.querySelectorAll('#p-calc .cg'))el.classList.toggle('on',el.id==='g-'+g);
+  if(g==='stock-buy'){const us=$('sbMk').value==='us',fx=us?(V('sbFx')||usd||1380):1,q=V('sbQty'),p=V('sbPrice');
+    const amt=Math.round(q*p*fx),fee=fl(amt*V('sbFee')/100),tot=amt+fee,hq=V('sbHaveQty'),ha=V('sbHaveAvg');
+    let rows=row('매수 금액',won(amt))+row('수수료',won(fee))+row('필요한 돈',won(tot),'tot');
+    if(hq&&ha){const nq=hq+q,na=(hq*ha+q*p)/nq;rows+=row('매수 후 보유',nq.toLocaleString('ko-KR')+'주')+row('새 평단',us?'$'+na.toLocaleString('en-US',{maximumFractionDigits:2}):won(na))+row('평단 변화',(na>=ha?'+':'')+pct((na/ha-1)*100))}
+    out('필요한 돈',won(tot),`${q.toLocaleString('ko-KR')}주 × ${us?'$'+p.toLocaleString('en-US'):won(p)}${us?` × 환율 ${fx.toLocaleString('ko-KR')}원`:''}`,rows,'국내 주식은 살 때 세금이 없어요. 수수료율은 증권사·이벤트마다 달라서 직접 고칠 수 있어요.'+(us?' 해외 주식은 환전 수수료(스프레드)가 따로 붙을 수 있어요.':''))}
+  else if(g==='stock-sell'){const mk=$('ssMk').value,us=mk==='us',q=V('ssQty'),avg=V('ssAvg'),p=V('ssPrice');
+    if(!us){const amt=Math.round(q*p),fee=fl(amt*V('ssFee')/100),tax=mk==='kospi'?fl(amt*0.0005)+fl(amt*0.0015):fl(amt*0.002),cost=Math.round(q*avg),net=amt-fee-tax,pl=net-cost;
+      out('손에 쥐는 돈',won(net),`실현손익 ${(pl>=0?'+':'')+won(pl)} · 수익률 ${cost?pct(pl/cost*100):'–'}`,
+        row('매도 금액',won(amt))+row('수수료',won(fee))+row(mk==='kospi'?'거래세 0.05% + 농특세 0.15%':'거래세 0.20%',won(tax))+row('손에 쥐는 돈',won(net),'tot')+row('매수 원금',won(cost))+row('실현손익',(pl>=0?'+':'')+won(pl),pl>=0?'up':'dn'),
+        '2026년 증권거래세 기준이에요. 국내 상장주식은 대주주가 아니면 양도소득세가 없어요. 매수할 때 낸 수수료는 손익에 넣지 않았어요.',pl>=0?'':'out')}
+    else{const fx=V('ssFx')||usd||1380,bfx=V('ssBuyFx')||fx,amt=Math.round(q*p*fx),fee=fl(amt*V('ssFee')/100),cost=Math.round(q*avg*bfx),gain=amt-fee-cost,yr=toInt($('ssYear').value)*( /^-|−/.test($('ssYear').value.trim())?-1:1);
+      const ded=2.5e6,taxBefore=Math.max(0,yr-ded),taxAfter=Math.max(0,yr+gain-ded),tax=Math.max(0,fl((taxAfter-taxBefore)*0.22)),net=amt-fee-tax,pl=gain-tax;
+      out('손에 쥐는 돈 (세후)',won(net),`세후 손익 ${(pl>=0?'+':'')+won(pl)} · 수익률 ${cost?pct(pl/cost*100):'–'}`,
+        row('매도 금액',won(amt))+row('수수료',won(fee))+row('양도차익 (환율 반영)',(gain>=0?'+':'')+won(gain))+row('양도소득세 22% (예상)',won(tax))+row('손에 쥐는 돈',won(net),'tot')+row('세후 손익',(pl>=0?'+':'')+won(pl),pl>=0?'up':'dn'),
+        `해외주식은 1년 동안 확정한 손익을 합쳐 250만원을 넘는 부분에 22%(지방세 포함)를 내요. 세금은 다음 해 5월에 신고·납부하니, 판 날 바로 빠져나가지는 않아요. 올해 이미 확정한 손익을 넣으면 이번 거래로 늘어나는 세금만 계산해요.`,pl>=0?'':'out')}}
+  else if(g==='home-buy'){const P=V('hbPrice'),n=+$('hbN').value,adj=C('hbAdj'),big=C('hbBig');let r,heavy=false;
+    if(n===1||(n===2&&!adj)){r=P<=6e8?0.01:P<=9e8?Math.round((P/1e8*2/3-3)/100*1e4)/1e4:0.03}else{heavy=true;r=(n===2||(n===3&&!adj))?0.08:0.12}
+    let acq=fl(P*r);const edu=fl(heavy?P*0.004:acq*0.1),agr=big?fl(P*(heavy?(r===0.08?0.006:0.01):0.002)):0;
+    const disc=C('hbFirst')&&n===1&&P<=12e8?Math.min(acq,2e6):0;acq-=disc;
+    const bf=brokerFee(P,'hbRate','hbVat'),etc=toInt($('hbEtc').value),tax=acq+edu+agr,extra=tax+bf.f+bf.v+etc;
+    const L=Math.min(toInt($('lnAmt').value),P),ln=loanCalc(L,V('lnRate'),V('lnYrs'),$('lnType').value,V('lnGrace')),own=P+extra-L,inc=toInt($('lnInc').value);
+    const lnRows=L?row('대출 금액',won(L))+row(`LTV (집값 대비)`,pct(L/P*100,1))+row(ln.firstLbl,won(ln.first),'tot')+(ln.later?row(ln.laterLbl,won(ln.later)):'')+row('총 이자',won(ln.interest))+row('갚을 돈 합계 (원금+이자)',won(L+ln.interest))+(inc?row('DSR (연 상환액 ÷ 연소득)',pct(ln.yearPay/inc*100,1),ln.yearPay/inc>0.4?'dn':''):''):'';
+    out(L?'내 돈으로 필요한 금액':'집값 말고 더 드는 돈',won(L?own:extra),L?`집값 ${won(P)} + 부대비용 ${won(extra)} − 대출 ${won(L)} · ${ln.firstLbl} ${won(ln.first)}`:`매매가의 ${pct(extra/P*100)} · 잔금까지 총 ${won(P+extra)}`,
+      lnRows+
+      row(`취득세 ${pct(r*100)}`,won(acq+disc))+(disc?row('생애최초 감면','−'+won(disc),'up'):'')+row('지방교육세',won(edu))+(big?row('농어촌특별세',won(agr)):'')+row('세금 합계',won(tax),'tot')+
+      row(`중개보수 ${pct(bf.r)}${bf.cap?' (한도)':''}`,won(bf.f))+(bf.v?row('부가세',won(bf.v)):'')+(etc?row('기타 비용',won(etc)):'')+row('부대비용 합계',won(extra),'tot'),
+      (L?'DSR은 금리 그대로 계산한 단순값이라 은행 심사(스트레스 금리·다른 대출 포함)와 다를 수 있어요. 보통 은행권 한도는 40%예요. ':'')+(heavy?'다주택 중과세율이 적용됐어요. 일시적 2주택(이사 목적) 등은 중과가 빠질 수 있어요. ':'')+'중개보수는 경기도 조례의 상한요율 기준이라 협의로 더 낮출 수 있어요. 국민주택채권·법무사 비용은 은행·법무사에 따라 달라서 기타 비용에 직접 넣어 주세요.')}
+  else{const P=V('hsPrice'),cost=V('hsCost'),exp=toInt($('hsExp').value),t=$('hsType').value,joint=C('hsJoint'),live=V('hsLive');
+    const bd=$('hsBuyD').value,sd=$('hsSellD').value||today();let mo=0;if(bd){const[a,b,c]=bd.split('-').map(Number),[x,y,z]=sd.split('-').map(Number);mo=(x-a)*12+(y-b)-(z<c?1:0)}
+    const yrs=Math.max(0,fl(mo/12)),gain=P-cost-exp,bf=brokerFee(P,'hsRate','hsVat');
+    let tg=Math.max(0,gain),ltd=0,why='',flat=0,add=0;
+    const exemptOK=t==='one'&&yrs>=2&&(!C('hsAdjBuy')||live>=2);
+    if(gain<=0)why='양도차익이 없어서 세금이 없어요';
+    else if(exemptOK&&P<=12e8){tg=0;why='1세대 1주택 비과세 (12억 이하)'}
+    else{if(exemptOK){tg=Math.round(gain*(P-12e8)/P);why='12억 초과분만 과세'}
+      if(t==='h2'||t==='h3'){add=t==='h2'?20:30;why='다주택 중과 (장기보유공제 없음)'}
+      else if(yrs>=3)ltd=exemptOK&&live>=2?Math.min(40,4*yrs)+Math.min(40,4*fl(live)):Math.min(30,2*yrs);
+      if(mo<12)flat=70;else if(mo<24)flat=60;
+      if(!why)why=t==='one'?(yrs<2?'보유 2년 미만이라 비과세가 안 돼요':'거주 2년 요건을 못 채워 비과세가 안 돼요'):'일반 과세'}
+    const k=joint?2:1,per=tg/k,ltdAmt=Math.round(per*ltd/100),base=Math.max(0,per-ltdAmt-2.5e6);
+    let taxP=0,rate=0;if(base>0){const pr=progTax(base,add);taxP=pr.t;rate=pr.r;if(flat){const ft=base*flat/100;if(ft>taxP){taxP=ft;rate=flat}}}
+    const tax=fl(taxP)*k,local=fl(fl(taxP)*0.1)*k,allTax=tax+local,net=P-allTax-bf.f-bf.v;
+    out('손에 쥐는 돈',won(net),`세금 ${won(allTax)} · 보유 ${yrs}년 ${mo%12}개월 · ${why}`,
+      row('양도차익',(gain>=0?'+':'')+won(gain))+(tg!==Math.max(0,gain)?row('과세 대상 차익',won(tg)):'')+(ltd?row(`장기보유특별공제 ${ltd}%`,'−'+won(ltdAmt*k),'up'):'')+(tg?row(`기본공제${joint?' (1인 250만 × 2)':''}`,'−'+won(Math.min(per-ltdAmt,2.5e6)*k)):'')+
+      (base?row(`과세표준${joint?' (1인)':''}`,won(base))+row(`세율 ${rate}%${flat&&rate===flat?' (단기 보유)':''}`,''):'')+row('양도소득세',won(tax))+row('지방소득세 10%',won(local))+row('세금 합계',won(allTax),'tot')+
+      row(`중개보수 ${pct(bf.r)}`,won(bf.f))+(bf.v?row('부가세',won(bf.v)):'')+row('손에 쥐는 돈',won(net),'tot'),
+      '2026년 세법 기준 예상치예요. 일시적 2주택·상속주택·조정지역 해제 등 특례는 반영하지 않았어요. 장기보유특별공제는 정부가 개편을 추진 중이라 2028년 이후에는 달라질 수 있어요. 실제 신고 전에는 세무사나 국세청 홈택스 모의계산으로 꼭 확인하세요.',net>=cost?'':'out')}
+}
+function fillPicks(){const st=rec.filter(r=>r.type==='자산'&&r.ticker);const h='<option value="">직접 입력</option>'+st.map(r=>`<option value="${esc(r.id)}">${esc(r.memo||r.ticker)} · ${esc(r.ticker)} ${r.qty}주</option>`).join('');
+  for(const id of ['sbPick','ssPick']){const v=$(id).value;$(id).innerHTML=h;$(id).value=v}}
+function pickStock(e){const r=rec.find(x=>x.id===e.target.value);if(!r)return;const us=r.isUS,p=lp[r.ticker],cur=p?p.raw:0,f=n=>n?(+n).toLocaleString('en-US',{maximumFractionDigits:2}):'';
+  if(e.target.id==='sbPick'){$('sbMk').value=us?'us':'kr';$('sbHaveQty').value=r.qty;$('sbHaveAvg').value=f(r.unit);if(cur)$('sbPrice').value=f(cur)}
+  else{$('ssMk').value=us?'us':'kospi';$('ssQty').value=r.qty;$('ssAvg').value=f(r.unit);if(cur)$('ssPrice').value=f(cur);if(us&&r.buyRate)$('ssBuyFx').value=f(r.buyRate)}
+  syncMk();calc()}
+function syncMk(){const bu=$('sbMk').value==='us',su=$('ssMk').value==='us';
+  $('g-stock-buy').querySelector('.us-only').classList.toggle('hide',!bu);$('g-stock-sell').querySelector('.us-only').classList.toggle('hide',!su);
+  $('sbPriceL').textContent=bu?'매수가 (USD)':'매수가 (원)';$('sbHaveAvgL').textContent=bu?'보유 평단 (USD)':'보유 평단 (원)';$('ssAvgL').textContent=su?'매수 평단 (USD)':'매수 평단 (원)';$('ssPriceL').textContent=su?'매도가 (USD)':'매도가 (원)';
+  for(const[i,u] of [['sbFee',bu],['ssFee',su]]){const el=$(i);if(!el.dataset.touched)el.value=u?'0.25':'0.015'}
+  for(const i of ['sbFx','ssFx','ssBuyFx'])if(!$(i).value&&usd)$(i).value=usd.toLocaleString('en-US',{maximumFractionDigits:2})}
+$('cKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;cKind=b.dataset.k;for(const x of $('cKind').children)x.classList.toggle('on',x===b);calc()};
+$('cSide').onclick=e=>{const b=e.target.closest('button');if(!b)return;cSide=b.dataset.s;for(const x of $('cSide').children)x.classList.toggle('on',x===b);calc()};
+$('p-calc').addEventListener('input',e=>{if(e.target.id==='sbFee'||e.target.id==='ssFee')e.target.dataset.touched=1;
+  if(e.target.matches('#hbPrice,#hbEtc,#hsPrice,#hsCost,#hsExp,#ssYear,#lnAmt,#lnInc'))fmtInput(e.target);calc()});
+$('p-calc').addEventListener('change',e=>{if(e.target.classList.contains('pick'))pickStock(e);else if(e.target.matches('#sbMk,#ssMk')){syncMk();calc()}});
+$('hsSellD').value=today();
 
 /* ── 토스트 · CSV ── */
 let tt;function toast(msg,undo){$('toastMsg').textContent=msg;$('toastUndo').classList.toggle('hide',!undo);$('toastUndo').onclick=()=>{$('toast').classList.remove('show');undo&&undo()};
@@ -552,7 +728,7 @@ function sourceOf(name,rows){const t=(name+' '+rows.slice(0,8).flat().join(' '))
   for(const s of ['신한카드','현대카드','삼성카드','신한은행','우리은행','신한투자증권','국민카드','KB국민','하나','토스','카카오'])if(t.includes(s))return s;
   return ''}
 let impRows=[];
-$('impBtn').onclick=()=>{if(offline&&!PREVIEW)return toast('서버에 연결됐을 때만 가져올 수 있어요');$('impFile').click()};
+$('impBtn').onclick=()=>$('impFile').click();
 $('impFile').onchange=async()=>{const files=[...$('impFile').files];$('impFile').value='';if(!files.length)return;toast('파일을 읽는 중…');
   const have=new Set(rec.map(r=>r.date+'|'+r.type+'|'+Math.round(r.amt))),out=[],names=[];let failed=[];
   for(const file of files){let sheets;try{sheets=await readSheet(file)}catch{failed.push(file.name+' (암호가 걸렸거나 읽을 수 없는 파일)');continue}
@@ -605,10 +781,10 @@ $('impOk').onclick=async()=>{const list=impRows.filter(r=>r.on);if(!list.length)
   for(const r of list)if(r.fixed)catMap[normM(r.memo)]=r.cat;try{localStorage.setItem(LC,JSON.stringify(catMap))}catch{}
   for(const x of list){const[type,cat]=x.cat.split('|');const raw=x.tk&&isStock(cat)?JSON.stringify({ticker:x.tk,qty:x.qty,unitPrice:x.unit,currentPrice:x.unit,usdRate:cat==='주식(해외)'?(usd||null):null,memo:x.memo}):x.memo;
     const r=toV({id:`${Date.now()}_${Math.random().toString(36).slice(2,8)}`,writer:x.who||who,type,cat,amt:x.amt,memo:raw,date:x.date});
-    try{const d=await api.insert(payloadOf(r));rec.unshift(d&&d.id?toV(d):r);ok++}catch{fail++}$('impOk').textContent=`저장 중… ${ok+fail}/${list.length}`}
+    if(offline&&!PREVIEW){rec.unshift(r);ok++}else try{const d=await api.insert(payloadOf(r));rec.unshift(d&&d.id?toV(d):r);ok++}catch{fail++}$('impOk').textContent=`저장 중… ${ok+fail}/${list.length}`}
   cache();impRows=[];$('imp').classList.add('hide');$('impOk').disabled=$('impCancel').disabled=false;
   const last=list.map(r=>r.date).sort().pop();if(last)curYM=last.slice(0,7);render();
-  toast(fail?`${ok}건 저장, ${fail}건 실패`:`${ok}건을 저장했어요`)};
+  toast(offline&&!PREVIEW?`${ok}건을 이 기기에만 저장했어요 (서버 미연결)`:fail?`${ok}건 저장, ${fail}건 실패`:`${ok}건을 저장했어요`)};
 $('csv').onclick=()=>{const rows=[...filtered(monthRecs()),...rec.filter(r=>r.type==='자산'&&whoOK(r))];if(!rows.length)return toast('내보낼 내역이 없어요');
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const csv='﻿'+[['날짜','구분','분류','작성자','내용','티커','수량','매입단가','금액'],...rows.map(r=>[r.date,r.type,r.cat,r.writer,r.memo,r.ticker||'',r.qty||'',r.unit||'',calcA(r)])].map(a=>a.map(q).join(',')).join('\r\n');
